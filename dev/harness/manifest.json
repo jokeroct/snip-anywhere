@@ -1,0 +1,9 @@
+{
+  "id": "snip-dev-harness",
+  "name": "Snip Anywhere – dev test harness",
+  "version": "0.0.1",
+  "minAppVersion": "1.14.4",
+  "description": "Dev-vault only. Drives Snip Anywhere through tab buttons and drags and records the results.",
+  "author": "",
+  "isDesktopOnly": true
+}

@@ -1,0 +1,11 @@
+{
+  "id": "snip-anywhere",
+  "name": "Snip Anywhere",
+  "version": "1.0.0",
+  "minAppVersion": "1.14.4",
+  "description": "Snip a region of any tab, such as a web page, PDF or graph, into your note as an image stored inside the note.",
+  "author": "MON.D.SAMA",
+  "authorUrl": "https://github.com/jokeroct",
+  "fundingUrl": "https://ko-fi.com/mdsama",
+  "isDesktopOnly": true
+}

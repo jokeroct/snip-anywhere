@@ -1,0 +1,110 @@
+/* The layer you drag a rectangle on, over the snipped tab */
+.snip-overlay {
+	position: fixed;
+	left: var(--snip-left);
+	top: var(--snip-top);
+	width: var(--snip-width);
+	height: var(--snip-height);
+	z-index: var(--layer-modal);
+	overflow: hidden;
+	cursor: crosshair;
+	outline: none;
+	user-select: none;
+}
+
+.snip-overlay.is-idle {
+	background-color: var(--background-modifier-cover);
+}
+
+.snip-hint {
+	position: absolute;
+	top: var(--size-4-3);
+	left: 50%;
+	transform: translateX(-50%);
+	padding: var(--size-4-1) var(--size-4-3);
+	border-radius: var(--radius-m);
+	background-color: var(--background-primary);
+	box-shadow: var(--shadow-s);
+	color: var(--text-normal);
+	font-size: var(--font-ui-small);
+	white-space: nowrap;
+	pointer-events: none;
+}
+
+.snip-overlay.is-dragging .snip-hint {
+	display: none;
+}
+
+.snip-selection {
+	display: none;
+	position: absolute;
+	left: var(--snip-box-left);
+	top: var(--snip-box-top);
+	width: var(--snip-box-width);
+	height: var(--snip-box-height);
+	outline: 1px dashed var(--interactive-accent);
+	/* Dims everything outside the selection. */
+	box-shadow: 0 0 0 100vmax var(--background-modifier-cover);
+	pointer-events: none;
+}
+
+.snip-overlay.is-dragging .snip-selection {
+	display: block;
+}
+
+.snip-size {
+	position: absolute;
+	right: 0;
+	bottom: calc(-1 * var(--size-4-6));
+	padding: 0 var(--size-4-1);
+	border-radius: var(--radius-s);
+	background-color: var(--background-primary);
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+/* The chip that stands in for inline image data in the editor */
+.snip-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--size-2-2);
+	padding: 0 var(--size-4-1);
+	border-radius: var(--radius-s);
+	background-color: var(--background-modifier-hover);
+	color: var(--text-muted);
+	font-family: var(--font-interface);
+	font-size: var(--font-ui-smaller);
+	cursor: pointer;
+	vertical-align: baseline;
+}
+
+.snip-chip:hover {
+	color: var(--text-normal);
+}
+
+.snip-chip-icon {
+	display: inline-flex;
+}
+
+.snip-chip-icon svg {
+	width: var(--icon-xs);
+	height: var(--icon-xs);
+}
+
+/* Settings: the Ko-fi button, a coffee icon beside the text */
+.snip-kofi-button {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.snip-kofi-button .snip-kofi-icon {
+	display: inline-flex;
+}
+
+.snip-kofi-button .snip-kofi-icon svg {
+	width: var(--icon-s);
+	height: var(--icon-s);
+}
