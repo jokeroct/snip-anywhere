@@ -13,6 +13,12 @@ export interface SnipSettings {
 	resolution: "screen" | "standard";
 	caption: boolean;
 	fold: boolean;
+	/** The line around the area being dragged, in CSS pixels (1–10). */
+	lineWidth: number;
+	lineStyle: "dashed" | "solid";
+	/** "accent" follows the theme's accent color; "custom" uses `customColor`. */
+	lineColor: "accent" | "custom";
+	customColor: string;
 }
 
 export const DEFAULT_SETTINGS: SnipSettings = {
@@ -21,6 +27,10 @@ export const DEFAULT_SETTINGS: SnipSettings = {
 	resolution: "screen",
 	caption: true,
 	fold: true,
+	lineWidth: 2,
+	lineStyle: "dashed",
+	lineColor: "accent",
+	customColor: "#ff3b30",
 };
 
 export class SnipSettingTab extends PluginSettingTab {
@@ -39,7 +49,7 @@ export class SnipSettingTab extends PluginSettingTab {
 		Object.assign(this.plugin.settings, { [key]: value });
 		await this.plugin.saveSettings();
 		if (key === "fold") this.plugin.applyFold();
-		if (key === "format") this.update();
+		if (key === "format" || key === "lineColor") this.update();
 	}
 
 	getSettingDefinitions(): SettingDefinitionItem[] {
@@ -91,6 +101,50 @@ export class SnipSettingTab extends PluginSettingTab {
 						name: "Collapse image data in the editor",
 						desc: "In source mode, shows a small chip instead of the long image text. Click the chip to see the text.",
 						control: { type: "toggle", key: "fold", defaultValue: DEFAULT_SETTINGS.fold },
+					},
+				],
+			},
+			{
+				type: "group",
+				heading: "Selection box",
+				items: [
+					{
+						name: "Line thickness",
+						desc: "Width of the line around the area you drag. The line sits just outside the area, so it never appears in the snip.",
+						control: {
+							type: "slider",
+							key: "lineWidth",
+							min: 1,
+							max: 10,
+							step: 1,
+							// No space, so the value doesn't wrap onto two lines beside the slider.
+							displayFormat: (value) => `${value}px`,
+							defaultValue: DEFAULT_SETTINGS.lineWidth,
+						},
+					},
+					{
+						name: "Line style",
+						control: {
+							type: "dropdown",
+							key: "lineStyle",
+							options: { dashed: "Dashed", solid: "Solid" },
+							defaultValue: DEFAULT_SETTINGS.lineStyle,
+						},
+					},
+					{
+						name: "Line color",
+						desc: "Theme accent follows your theme. Custom lets you pick any color.",
+						control: {
+							type: "dropdown",
+							key: "lineColor",
+							options: { accent: "Theme accent", custom: "Custom" },
+							defaultValue: DEFAULT_SETTINGS.lineColor,
+						},
+					},
+					{
+						name: "Custom color",
+						visible: () => this.plugin.settings.lineColor === "custom",
+						control: { type: "color", key: "customColor", defaultValue: DEFAULT_SETTINGS.customColor },
 					},
 				],
 			},

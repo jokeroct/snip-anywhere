@@ -12,6 +12,15 @@ export interface RegionPick {
 	cancel(): void;
 }
 
+/** How the line around the dragged rectangle looks. */
+export interface SelectionLine {
+	/** In CSS pixels. */
+	width: number;
+	style: "dashed" | "solid";
+	/** Any CSS color, or null for the theme's accent color. */
+	color: string | null;
+}
+
 /** Smallest drag, in CSS pixels, that counts as a selection rather than a stray click. */
 const MIN_SIZE = 4;
 
@@ -19,7 +28,7 @@ const MIN_SIZE = 4;
  * Covers `area` with a crosshair layer and lets the user drag a rectangle on it. Esc, a right-click
  * or resizing the window cancels.
  */
-export function pickRegion(area: HTMLElement): RegionPick {
+export function pickRegion(area: HTMLElement, line: SelectionLine): RegionPick {
 	const doc = area.ownerDocument;
 	const win = doc.defaultView ?? window;
 	const bounds = area.getBoundingClientRect();
@@ -31,7 +40,10 @@ export function pickRegion(area: HTMLElement): RegionPick {
 		"--snip-top": `${bounds.top}px`,
 		"--snip-width": `${bounds.width}px`,
 		"--snip-height": `${bounds.height}px`,
+		"--snip-line-width": `${Math.min(Math.max(Math.round(line.width), 1), 10)}px`,
+		"--snip-line-style": line.style,
 	});
+	if (line.color) overlay.setCssProps({ "--snip-line-color": line.color });
 	overlay.createDiv({ cls: "snip-hint", text: "Drag to snip · Esc to cancel" });
 	const box = overlay.createDiv({ cls: "snip-selection" });
 	const size = box.createDiv({ cls: "snip-size" });

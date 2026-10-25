@@ -107,7 +107,12 @@ export default class SnipAnywherePlugin extends Plugin {
 	async snip(leaf: WorkspaceLeaf): Promise<void> {
 		const { view } = leaf;
 		if (this.pick || !(view instanceof ItemView)) return;
-		this.pick = pickRegion(view.contentEl);
+		const { lineWidth, lineStyle, lineColor, customColor } = this.settings;
+		this.pick = pickRegion(view.contentEl, {
+			width: lineWidth,
+			style: lineStyle,
+			color: lineColor === "custom" ? customColor : null,
+		});
 		const region = await this.pick.result;
 		this.pick = null;
 		if (!region) return;

@@ -17,12 +17,13 @@ const PLUGIN_ID = "snip-anywhere";
 const FIXTURES = "Snip test";
 const MARKER = `${FIXTURES}/.snip-fixture`;
 const BUTTON = "Snip a region";
-const CHECKS = ["buttons", "web", "zoom", "pdf", "note", "graph", "reading", "noTarget", "chip", "cancel", "format", "popout", "settings"];
+const CHECKS = ["buttons", "web", "zoom", "pdf", "note", "graph", "reading", "noTarget", "chip", "cancel", "line", "format", "popout", "settings"];
 
 const RED = [255, 0, 0];
 const GREEN = [0, 255, 0];
 const BLUE = [0, 0, 255];
 const YELLOW = [255, 255, 0];
+const MAGENTA = [255, 0, 255];
 const PAGE_TITLE = "Snip test page";
 const PAGE = `<!doctype html><html><head><title>${PAGE_TITLE}</title><style>
 html, body { margin: 0; overflow: hidden; }
@@ -163,7 +164,7 @@ module.exports = class SnipDevHarness extends Plugin {
 	}
 
 	defaultSettings() {
-		return { format: "webp", quality: 0.9, resolution: "screen", caption: true, fold: true };
+		return { format: "webp", quality: 0.9, resolution: "screen", caption: true, fold: true, lineWidth: 2, lineStyle: "dashed", lineColor: "accent", customColor: "#ff3b30" };
 	}
 
 	// ---- Checks ------------------------------------------------------------------------------
@@ -507,6 +508,67 @@ module.exports = class SnipDevHarness extends Plugin {
 		return r;
 	}
 
+	/** The selection line follows the thickness, style and colour settings, and never shows in the snip. */
+	async line() {
+		const r = (this.partial = {});
+		await this.resetFixtures("line");
+		const target = await this.openNote("Target.md");
+		const web = await this.openWeb();
+		this.focus(target);
+		const region = this.region(this.webview(web), 0.3, 0.3, 0.7, 0.7);
+		r.accent = this.resolvedColor("var(--interactive-accent)");
+		r.default = await this.lineWhileDragging(web, region, "line-default");
+		Object.assign(this.plugin.settings, { lineWidth: 8, lineStyle: "solid", lineColor: "custom", customColor: "#ff00ff" });
+		r.custom = await this.lineWhileDragging(web, region, "line-custom");
+		// Snipping with the thick magenta line: the image is the quadrants, with no magenta at its edges.
+		r.notice = await this.snip(web, region);
+		const snip = this.snipsIn(await this.read(`${this.base}/Target.md`))[0];
+		r.quadrants = snip ? await this.quadrants(snip.dataUri) : null;
+		if (snip) {
+			const image = await this.image(snip.dataUri);
+			r.edges = [image.at(0, 0.25), image.at(0.995, 0.25), image.at(0.25, 0), image.at(0.75, 0.995), image.at(0, 0.75), image.at(0.995, 0.75)];
+		}
+		r.checks = {
+			defaultLine: r.default.width === "2px" && r.default.style === "dashed" && r.default.color === r.accent,
+			customLine: r.custom.width === "8px" && r.custom.style === "solid" && r.custom.color === "rgb(255, 0, 255)",
+			sizeLabelBelowLine: r.default.labelGap >= 2 && r.custom.labelGap >= 8,
+			snipAdded: r.notice.startsWith("Snip added"),
+			lineNotInSnip: r.quadrants?.ok === true && !!r.edges && r.edges.every((c) => !near(c, MAGENTA, 80)),
+		};
+		r.pass = Object.values(r.checks).every(Boolean);
+		return r;
+	}
+
+	/** Starts a drag, reads the selection line's computed style, then cancels with Esc. */
+	async lineWhileDragging(leaf, region, shotName) {
+		const overlay = await this.startSnip(leaf);
+		this.mouse(overlay, "mousedown", region.left, region.top);
+		this.mouse(overlay, "mousemove", region.left + region.width, region.top + region.height);
+		await sleep(150);
+		const box = overlay.querySelector(".snip-selection");
+		const style = getComputedStyle(box);
+		const label = overlay.querySelector(".snip-size").getBoundingClientRect();
+		const result = {
+			width: style.outlineWidth,
+			style: style.outlineStyle,
+			color: style.outlineColor,
+			// How far below the box the size label starts.
+			labelGap: Math.round(label.top - box.getBoundingClientRect().bottom),
+			shot: await this.shot(shotName),
+		};
+		document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
+		await sleep(200);
+		return result;
+	}
+
+	resolvedColor(css) {
+		const el = document.body.createDiv();
+		el.setCssProps({ color: css });
+		const color = getComputedStyle(el).color;
+		el.remove();
+		return color;
+	}
+
 	/** PNG, JPEG and standard resolution follow the settings; turning the caption off drops it. */
 	async format() {
 		const r = (this.partial = {});
@@ -573,11 +635,18 @@ module.exports = class SnipDevHarness extends Plugin {
 			return el?.isConnected && el.querySelector("button") ? el : null;
 		}, 5000, "settings tab");
 		await sleep(300);
-		r.names = [...content.querySelectorAll(".setting-item-name")].map((el) => el.textContent);
+		r.names = [...content.querySelectorAll(".setting-item-name")].filter((el) => el.offsetParent !== null).map((el) => el.textContent);
 		r.text = content.innerText.replace(/\s*\n+\s*/g, " | ");
 		const button = [...content.querySelectorAll("button")].find((b) => b.textContent.includes("Ko-fi"));
 		r.buttonHasIcon = !!button?.querySelector(".snip-kofi-icon svg");
 		r.shot = await this.shotWindow("settings", content.ownerDocument);
+		// The selection box group, with Custom color shown.
+		this.plugin.settings.lineColor = "custom";
+		setting.activeTab.update();
+		await sleep(300);
+		r.customColorShown = [...content.querySelectorAll(".setting-item-name")].some((el) => el.textContent === "Custom color" && el.offsetParent !== null);
+		[...content.querySelectorAll(".setting-item-name")].find((el) => el.textContent === "Custom color")?.scrollIntoView({ block: "center" });
+		r.shotLine = await this.shotWindow("settings-line", content.ownerDocument);
 		const opened = [];
 		const realOpen = window.open;
 		window.open = (url) => {
@@ -591,9 +660,11 @@ module.exports = class SnipDevHarness extends Plugin {
 		}
 		r.opened = opened;
 		setting.close();
-		const expected = ["Image format", "Quality", "Resolution", "Link to the source", "Collapse image data in the editor", "Support Snip Anywhere"];
+		const expected = ["Image format", "Quality", "Resolution", "Link to the source", "Collapse image data in the editor", "Line thickness", "Line style", "Line color", "Support Snip Anywhere"];
 		r.checks = {
 			allSettings: expected.every((name) => r.names.includes(name)),
+			customColorHidden: !r.names.includes("Custom color"),
+			customColorShown: r.customColorShown,
 			buttonWithIcon: button?.textContent === "Support me on Ko-fi" && r.buttonHasIcon,
 			opensKofi: opened.length === 1 && opened[0] === "https://ko-fi.com/mdsama",
 		};

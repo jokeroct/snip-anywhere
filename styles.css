@@ -42,7 +42,8 @@
 	top: var(--snip-box-top);
 	width: var(--snip-box-width);
 	height: var(--snip-box-height);
-	outline: 1px dashed var(--interactive-accent);
+	/* An outline is drawn outside the box, so it never covers what's snipped. */
+	outline: var(--snip-line-width, 2px) var(--snip-line-style, dashed) var(--snip-line-color, var(--interactive-accent));
 	/* Dims everything outside the selection. */
 	box-shadow: 0 0 0 100vmax var(--background-modifier-cover);
 	pointer-events: none;
@@ -55,7 +56,8 @@
 .snip-size {
 	position: absolute;
 	right: 0;
-	bottom: calc(-1 * var(--size-4-6));
+	/* Below the box and its line, however thick. */
+	bottom: calc(-1 * (var(--size-4-6) + var(--snip-line-width, 2px)));
 	padding: 0 var(--size-4-1);
 	border-radius: var(--radius-s);
 	background-color: var(--background-primary);
