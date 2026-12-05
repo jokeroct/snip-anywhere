@@ -120,11 +120,15 @@ export default class SnipAnywherePlugin extends Plugin {
 		try {
 			const source = sourceOf(view, region);
 			const dataUri = await captureRegion(view.contentEl.ownerDocument, region, this.settings);
-			const target = this.targetNote(leaf);
+			const target = this.settings.autoInsert ? this.targetNote(leaf) : null;
 			const caption = this.settings.caption ? this.caption(source, target?.file?.path ?? "") : null;
 			const text = snipMarkdown(dataUri, region.width, caption);
 			await copyText(text);
 			const size = formatBytes(dataUriBytes(dataUri));
+			if (!this.settings.autoInsert) {
+				new Notice(`Snip copied (${size}).`);
+				return;
+			}
 			if (!target?.file) {
 				new Notice(`Snip copied (${size}). Open a note and paste it there.`);
 				return;
