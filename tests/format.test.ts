@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { dataUriBytes, findDataUris, formatBytes, mostOverlapping, onOwnLines, snipMarkdown, webLink } from "../src/format";
+import {
+	asEmbed,
+	base64Payload,
+	dataUriBytes,
+	findDataUris,
+	formatBytes,
+	mostOverlapping,
+	onOwnLines,
+	portableEmbed,
+	snipBlock,
+	snipFilename,
+	snipMarkdown,
+	webLink,
+} from "../src/format";
 
 const payload = "A".repeat(400);
 const uri = `data:image/webp;base64,${payload}`;
@@ -77,5 +90,63 @@ describe("mostOverlapping", () => {
 
 	it("returns -1 when nothing overlaps", () => {
 		expect(mostOverlapping({ left: 200, top: 0, right: 300, bottom: 50 }, pages)).toBe(-1);
+	});
+});
+
+describe("base64Payload", () => {
+	it("strips the data URI prefix", () => {
+		expect(base64Payload("data:image/webp;base64,QUJD")).toBe("QUJD");
+	});
+});
+
+describe("snipFilename", () => {
+	it("uses a timestamp and maps jpeg to .jpg while keeping webp and png", () => {
+		const date = new Date(2026, 0, 5, 9, 4, 7);
+		expect(snipFilename("webp", date)).toBe("snip-20260105090407.webp");
+		expect(snipFilename("png", date)).toBe("snip-20260105090407.png");
+		expect(snipFilename("jpeg", date)).toBe("snip-20260105090407.jpg");
+	});
+});
+
+describe("asEmbed", () => {
+	it("prepends ! only when missing", () => {
+		expect(asEmbed("[[snip.webp|420]]")).toBe("![[snip.webp|420]]");
+		expect(asEmbed("![[snip.webp|420]]")).toBe("![[snip.webp|420]]");
+		expect(asEmbed("[420](snip.webp)")).toBe("![420](snip.webp)");
+	});
+});
+
+describe("portableEmbed", () => {
+	it("keeps shortest and absolute embeds as-is", () => {
+		expect(portableEmbed("![[snip.webp|420]]", "snip.webp", "attachments/snip.webp", 420)).toBe("![[snip.webp|420]]");
+		expect(portableEmbed("![[attachments/snip.webp|420]]", "snip.webp", "attachments/snip.webp", 420)).toBe(
+			"![[attachments/snip.webp|420]]",
+		);
+		expect(portableEmbed("![420](attachments/snip.webp)", "snip.webp", "attachments/snip.webp", 420)).toBe(
+			"![420](attachments/snip.webp)",
+		);
+	});
+
+	it("rewrites relative wikilinks using linktext", () => {
+		expect(portableEmbed("![[../attachments/snip.webp|420]]", "snip.webp", "attachments/snip.webp", 419.6)).toBe(
+			"![[snip.webp|420]]",
+		);
+		expect(portableEmbed("![[./snip.webp|200]]", "notes/snip.webp", "notes/snip.webp", 200)).toBe(
+			"![[notes/snip.webp|200]]",
+		);
+	});
+
+	it("rewrites relative markdown links using an encoded vault path", () => {
+		expect(
+			portableEmbed("![420](../my%20files/snip%20(1).webp)", "snip (1).webp", "my files/snip (1).webp", 420),
+		).toBe("![420](my%20files/snip%20%281%29.webp)");
+		expect(portableEmbed("![300](./snip.png)", "snip.png", "folder/snip.png", 300)).toBe("![300](folder/snip.png)");
+	});
+});
+
+describe("snipBlock", () => {
+	it("joins embed and caption or returns just the embed", () => {
+		expect(snipBlock("![[a.webp|100]]", "Source: [[b]]")).toBe("![[a.webp|100]]\nSource: [[b]]");
+		expect(snipBlock("![[a.webp|100]]", null)).toBe("![[a.webp|100]]");
 	});
 });

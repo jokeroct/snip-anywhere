@@ -17,7 +17,7 @@ const PLUGIN_ID = "snip-anywhere";
 const FIXTURES = "Snip test";
 const MARKER = `${FIXTURES}/.snip-fixture`;
 const BUTTON = "Snip a region";
-const CHECKS = ["buttons", "web", "zoom", "pdf", "note", "graph", "reading", "noTarget", "chip", "cancel", "line", "format", "popout", "settings"];
+const CHECKS = ["buttons", "web", "zoom", "pdf", "note", "graph", "reading", "noTarget", "attachment", "chip", "cancel", "line", "format", "popout", "settings"];
 
 const RED = [255, 0, 0];
 const GREEN = [0, 255, 0];
@@ -164,7 +164,7 @@ module.exports = class SnipDevHarness extends Plugin {
 	}
 
 	defaultSettings() {
-		return { format: "webp", quality: 0.9, resolution: "screen", caption: true, fold: true, lineWidth: 2, lineStyle: "dashed", lineColor: "accent", customColor: "#ff3b30" };
+		return { storage: "inline", format: "webp", quality: 0.9, resolution: "screen", caption: true, fold: true, lineWidth: 2, lineStyle: "dashed", lineColor: "accent", customColor: "#ff3b30" };
 	}
 
 	// ---- Checks ------------------------------------------------------------------------------
@@ -394,6 +394,68 @@ module.exports = class SnipDevHarness extends Plugin {
 		};
 		r.pass = Object.values(r.checks).every(Boolean);
 		return r;
+	}
+
+	/** Attachment mode saves to Obsidian's attachment folder on insert, and defers saving until paste when no note is open. */
+	async attachment() {
+		const r = (this.partial = {});
+		await this.resetFixtures("attachment");
+		const created = [];
+		const onCreate = this.app.vault.on("create", (file) => {
+			if (file.extension && file.basename?.startsWith("snip-")) created.push(file);
+		});
+		try {
+			// Part 1: with a target note open, saves immediately and inserts an attachment embed.
+			const target = await this.openNote("Target.md");
+			const web = await this.openWeb();
+			this.focus(target);
+			this.plugin.settings.storage = "attachment";
+			r.insertNotice = await this.snip(web, this.region(this.webview(web), 0.1, 0.1, 0.3, 0.3), "attachment-drag");
+			r.insertText = await this.read(`${this.base}/Target.md`);
+			r.insertClipboard = clipboard.readText();
+			r.createdOnInsert = created.map((f) => f.path);
+
+			// Part 2: with no target note open, creates no file until pasted into a Markdown editor.
+			target.detach();
+			await sleep(200);
+			this.app.workspace.setActiveLeaf(web, { focus: true });
+			await this.app.plugins.disablePlugin(PLUGIN_ID);
+			await this.app.plugins.enablePlugin(PLUGIN_ID);
+			await sleep(400);
+			this.plugin.settings.storage = "attachment";
+			const countBeforeDeferred = created.length;
+			r.deferredNotice = await this.snip(web, this.region(this.webview(web), 0.1, 0.1, 0.3, 0.3));
+			r.createdBeforePaste = created.length - countBeforeDeferred;
+			const pastedClip = clipboard.readText();
+
+			const target2 = await this.openNote("Target.md");
+			this.focus(target2);
+			const dt = new DataTransfer();
+			dt.setData("text/plain", pastedClip);
+			const pasteEvt = new ClipboardEvent("paste", { clipboardData: dt, cancelable: true, bubbles: true });
+			this.app.workspace.trigger("editor-paste", pasteEvt, target2.view.editor, target2.view);
+			await this.waitFor(() => (created.length > countBeforeDeferred ? created[created.length - 1] : null), 5000, "deferred attachment");
+			await sleep(400);
+			r.afterPasteText = target2.view.editor.getValue();
+			r.createdOnPaste = created.length - countBeforeDeferred;
+
+			r.checks = {
+				insertNotice: r.insertNotice.startsWith("Snip added to “Target”"),
+				insertSavedFile: r.createdOnInsert.length === 1 && r.createdOnInsert[0].endsWith(".webp"),
+				insertEmbedNoDataUri: !r.insertText.includes("data:image/") && /snip-\d+\.webp/.test(r.insertText),
+				clipboardHasEmbed: !r.insertClipboard.includes("data:image/") && /snip-\d+\.webp/.test(r.insertClipboard),
+				deferredNoOrphan: r.createdBeforePaste === 0 && r.deferredNotice.startsWith("Snip copied"),
+				deferredSavedOnPaste: pasteEvt.defaultPrevented && r.createdOnPaste === 1 && !r.afterPasteText.includes("data:image/"),
+			};
+			r.pass = Object.values(r.checks).every(Boolean);
+			return r;
+		} finally {
+			this.app.vault.offref(onCreate);
+			for (const file of created) {
+				const live = this.app.vault.getFileByPath(file.path);
+				if (live) await this.app.vault.delete(live);
+			}
+		}
 	}
 
 	/** The editor folds the image data into a chip; clicking shows the text; the toggle turns it off. */
@@ -660,7 +722,7 @@ module.exports = class SnipDevHarness extends Plugin {
 		}
 		r.opened = opened;
 		setting.close();
-		const expected = ["Image format", "Quality", "Resolution", "Link to the source", "Collapse image data in the editor", "Line thickness", "Line style", "Line color", "Support Snip Anywhere"];
+		const expected = ["Where to store snips", "Image format", "Quality", "Resolution", "Link to the source", "Collapse image data in the editor", "Line thickness", "Line style", "Line color", "Support Snip Anywhere"];
 		r.checks = {
 			allSettings: expected.every((name) => r.names.includes(name)),
 			customColorHidden: !r.names.includes("Custom color"),
