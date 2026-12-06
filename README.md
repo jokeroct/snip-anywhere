@@ -37,6 +37,7 @@ Because the image lives in the note, the note shows it anywhere, with or without
 
 | Setting | Default | |
 | --- | --- | --- |
+| Where to store snips | Inside the note | **Inside the note** keeps everything in one file. **Attachment folder** saves image files using Obsidian's default attachment location (only created once the snip is inserted or pasted into a note). |
 | Image format | WebP | WebP is the smallest. PNG is lossless but several times larger. JPEG is also available. |
 | Quality | 90% | For WebP and JPEG. |
 | Resolution | Screen pixels | **Standard** stores one pixel per on-screen point, about a quarter of the data on high-resolution displays. |

@@ -1,11 +1,13 @@
 import { type App, PluginSettingTab, type SettingDefinitionItem, setIcon } from "obsidian";
-import type { SnipFormat } from "./format";
+import type { SnipFormat, SnipStorage } from "./format";
 import type SnipAnywherePlugin from "./main";
 
 /** The author's Ko-fi page, also the manifest's fundingUrl. */
 const KOFI_URL = "https://ko-fi.com/mdsama";
 
 export interface SnipSettings {
+	/** "inline" embeds image data directly in the note; "attachment" saves a file in Obsidian's attachment folder. */
+	storage: SnipStorage;
 	format: SnipFormat;
 	/** 0.5–1, for WebP and JPEG. */
 	quality: number;
@@ -22,6 +24,7 @@ export interface SnipSettings {
 }
 
 export const DEFAULT_SETTINGS: SnipSettings = {
+	storage: "inline",
 	format: "webp",
 	quality: 0.9,
 	resolution: "screen",
@@ -58,6 +61,16 @@ export class SnipSettingTab extends PluginSettingTab {
 				type: "group",
 				heading: "Snips",
 				items: [
+					{
+						name: "Where to store snips",
+						desc: "Inside the note stores image data directly in the Markdown file. Attachment folder saves image files using Obsidian's attachment location setting.",
+						control: {
+							type: "dropdown",
+							key: "storage",
+							options: { inline: "Inside the note", attachment: "Attachment folder" },
+							defaultValue: DEFAULT_SETTINGS.storage,
+						},
+					},
 					{
 						name: "Image format",
 						desc: "WebP keeps notes smallest. PNG is lossless but several times larger.",
